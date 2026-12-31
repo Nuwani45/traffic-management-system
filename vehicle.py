@@ -1,13 +1,18 @@
-
 import pygame
 
 
 class Vehicle:
+    """A vehicle agent travelling through the four-way intersection."""
+
+    # Pixels per second; movement is scaled by elapsed frame time.
+    SPEED = 150.0
+    FOLLOWING_GAP = 16.0
+
     def __init__(self, x, y, direction):
         self.x = float(x)
         self.y = float(y)
         self.direction = direction
-        self.speed = 2.5
+        self.speed = self.SPEED
         self.waiting = False
         self.entered = False
         self.wait_time = 0.0
@@ -21,6 +26,7 @@ class Vehicle:
             self.height = 26
 
     def can_move(self, vehicles):
+        """Prevent a vehicle from closing the gap to a vehicle ahead."""
         for other in vehicles:
             if other is self or other.direction != self.direction:
                 continue
@@ -28,88 +34,79 @@ class Vehicle:
             if self.direction == "NORTH":
                 gap = self.y - (other.y + other.height)
                 ahead = other.y < self.y
-
             elif self.direction == "SOUTH":
                 gap = other.y - (self.y + self.height)
                 ahead = other.y > self.y
-
             elif self.direction == "EAST":
                 gap = other.x - (self.x + self.width)
                 ahead = other.x > self.x
-
             else:
                 gap = self.x - (other.x + other.width)
                 ahead = other.x < self.x
 
-            if ahead and 0 <= gap < 16:
+            if ahead and 0 <= gap < self.FOLLOWING_GAP:
                 return False
 
         return True
 
     def update(self, vehicles, green_axis, dt):
+        """Update this agent using dt seconds rather than frame-based motion."""
+        if dt <= 0:
+            return
+
         self.waiting = False
+        distance = self.speed * dt
 
         if not self.can_move(vehicles):
             self.waiting = True
             self.wait_time += dt
             return
 
-        # Check whether the next movement crosses the stop line.
+        # Stop at the stop line until the matching direction receives green.
         if not self.entered:
             if self.direction == "NORTH":
-                crossing = self.y - self.speed <= 430
+                crossing = self.y - distance <= 430
                 allowed = green_axis == "NS"
-
                 if crossing and not allowed:
-                    self.y = 430
+                    self.y = 430.0
                     self.waiting = True
-
             elif self.direction == "SOUTH":
-                crossing = self.y + self.speed >= 228
+                crossing = self.y + distance >= 228
                 allowed = green_axis == "NS"
-
                 if crossing and not allowed:
-                    self.y = 228
+                    self.y = 228.0
                     self.waiting = True
-
             elif self.direction == "EAST":
-                crossing = self.x + self.speed >= 378
+                crossing = self.x + distance >= 378
                 allowed = green_axis == "EW"
-
                 if crossing and not allowed:
-                    self.x = 378
+                    self.x = 378.0
                     self.waiting = True
-
             elif self.direction == "WEST":
-                crossing = self.x - self.speed <= 580
+                crossing = self.x - distance <= 580
                 allowed = green_axis == "EW"
-
                 if crossing and not allowed:
-                    self.x = 580
+                    self.x = 580.0
                     self.waiting = True
 
         if self.waiting:
             self.wait_time += dt
             return
 
-        # Move the vehicle.
         if self.direction == "NORTH":
-            self.y -= self.speed
+            self.y -= distance
             if self.y <= 430:
                 self.entered = True
-
         elif self.direction == "SOUTH":
-            self.y += self.speed
+            self.y += distance
             if self.y >= 228:
                 self.entered = True
-
         elif self.direction == "EAST":
-            self.x += self.speed
+            self.x += distance
             if self.x >= 378:
                 self.entered = True
-
         elif self.direction == "WEST":
-            self.x -= self.speed
+            self.x -= distance
             if self.x <= 580:
                 self.entered = True
 
